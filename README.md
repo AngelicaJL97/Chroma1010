@@ -2,8 +2,7 @@
 
 Ett modernt, mobilanpassat färgpusselspel inspirerat av klassikern 1010! Color – byggt som en fristående Progressive Web App (PWA) i en enda fil utan externa spelmotorer.
 
-🔗 Spela live: (Klistra in din GitHub Pages-länk här när du aktiverat Pages, t.ex. https://ditt-anvandarnamn.github.io/chroma-1010/)
-
+🔗 Spela live: https://angelicajl97.github.io/Chroma1010/
 ✨ Funktioner
 
 Färgmatchningsmekanik (Match-3+): Placera flerfärgade block på brädet. Så fort 3 eller fler rutor av samma färg nuddar varandra sida vid sida (vågrätt, lodrätt eller i kluster) sprängs hela färggruppen bort med partikeleffekter och kombo-multiplikator.

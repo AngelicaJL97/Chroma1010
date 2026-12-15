@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Chroma 1010! – Färgpusselspel</title>
+
+  <!-- PWA & Mobilapp-inställningar (hemskärm, helskärm & app-ikon) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Chroma 1010!" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Crect x='76' y='76' width='164' height='164' rx='32' fill='%23f43f5e'/%3E%3Crect x='272' y='76' width='164' height='164' rx='32' fill='%2338bdf8'/%3E%3Crect x='76' y='272' width='164' height='164' rx='32' fill='%2310b981'/%3E%3Crect x='272' y='272' width='164' height='164' rx='32' fill='%23f97316'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Crect x='76' y='76' width='164' height='164' rx='32' fill='%23f43f5e'/%3E%3Crect x='272' y='76' width='164' height='164' rx='32' fill='%2338bdf8'/%3E%3Crect x='76' y='272' width='164' height='164' rx='32' fill='%2310b981'/%3E%3Crect x='272' y='272' width='164' height='164' rx='32' fill='%23f97316'/%3E%3C/svg%3E" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --surface-dark: #1e293b;
+      --surface-elevated: #283548;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      color: #f8fafc;
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+
+    /* Subtila bakgrundsgradienter */
+    body {
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(244, 63, 94, 0.08) 0%, transparent 45%);
+    }
+
+    /* Spelbrädes-container & celler */
+    #board-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+    }
+
+    #board-grid {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      background: #131c2e;
+      padding: 6px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow:
+        0 20px 40px -15px rgba(0, 0, 0, 0.6),
+        inset 0 2px 6px rgba(0, 0, 0, 0.4);
+      gap: 3px;
+    }
+
+    .grid-cell {
+      position: relative;
+      border-radius: 5px;
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.12s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Fylld bricka */
+    .tile-filled {
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.32),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.28),
+        0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Tillgänglighetsikon inuti bricka */
+    .tile-symbol {
+      width: 42%;
+      height: 42%;
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    /* Ghost preview */
+    .ghost-valid {
+      opacity: 0.58;
+      transform: scale(0.93);
+      border: 2px dashed rgba(255, 255, 255, 0.85) !important;
+      z-index: 5;
+    }
+
+    .ghost-invalid {
+      background-color: rgba(239, 68, 68, 0.35) !important;
+      border: 1.5px solid rgba(248, 113, 113, 0.7) !important;
+      z-index: 5;
+    }
+
+    /* Highlight för rader/kolumner/färger som kommer rensas vid släpp */
+    .will-clear-highlight {
+      filter: brightness(1.35);
+      transform: scale(0.95);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.65) !important;
+    }
+
+    /* Color Bomb målläge */
+    .bomb-target-mode .tile-filled {
+      cursor: pointer;
+      animation: pulseBombTarget 1.1s infinite ease-in-out;
+    }
+
+    .bomb-target-mode .tile-filled:hover {
+      transform: scale(1.08);
+      filter: brightness(1.3);
+      z-index: 10;
+    }
+
+    @keyframes pulseBombTarget {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.22); }
+    }
+
+    /* Rensningsanimation */
+    @keyframes tilePopOut {
+      0% {
+        transform: scale(1);
+        opacity: 1;
+        filter: brightness(1.6);
+      }
+      45% {
+        transform: scale(1.18);
+        opacity: 0.9;
+      }
+      100% {
+        transform: scale(0.1);
+        opacity: 0;
+      }
+    }
+
+    .tile-clearing {
+      animation: tilePopOut 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      z-index: 15;
+    }
+
+    /* Placeringstuds */
+    @keyframes tilePlacePop {
+      0% { transform: scale(0.75); }
+      65% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    .tile-placed-anim {
+      animation: tilePlacePop 0.22s ease-out;
+    }
+
+    /* Partikel-canvas ovanpå brädet */
+    #fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 25;
+      border-radius: 16px;
+    }
+
+    /* Flytande poängtext */
+    @keyframes floatScore {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 6px) scale(0.85);
+      }
+      20% {
+        opacity: 1;
+        transform: translate(-50%, -6px) scale(1.05);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -44px) scale(0.95);
+      }
+    }
+
+    .floating-callout {
+      position: absolute;
+      pointer-events: none;
+      font-weight: 800;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+      animation: floatScore 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      z-index: 30;
+      white-space: nowrap;
+    }
+
+    /* Blockbrickan under brädet */
+    .piece-slot {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1.5px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .piece-slot:active {
+      cursor: grabbing;
+    }
+
+    .piece-slot.selected-piece {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25), 0 8px 20px rgba(0, 0, 0, 0.35);
+      transform: translateY(-4px);
+    }
+
+    .piece-slot.unplaceable-piece {
+      opacity: 0.42;
+    }
+
+    .piece-slot.dragging-source {
+      opacity: 0.25;
+      transform: scale(0.92);
+    }
+
+    /* Flytande drag-klon som följer fingret/musen */
+    #drag-proxy {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      display: none;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.55));
+    }
+
+    /* Color bomb progress bar shimmer */
+    .bomb-ready-glow {
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.55), 0 0 32px rgba(251, 191, 36, 0.3);
+      animation: bombReadyPulse 1.6s infinite ease-in-out;
+    }
+
+    @keyframes bombReadyPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between py-3 px-3 sm:py-5 sm:px-4">
+
+  <!-- Flytande drag-element -->
+  <div id="drag-proxy"></div>
+
+  <!-- Huvudcontainer -->
+  <div class="w-full max-w-[460px] mx-auto flex flex-col gap-3 sm:gap-4 my-auto">
+
+    <!-- Toppbar: Titel, Poäng & Kontroller -->
+    <header class="flex items-center justify-between gap-2 bg-slate-800/80 backdrop-blur-md border border-white/10 rounded-2xl px-3.5 py-2.5 shadow-lg">
+      <div class="flex flex-col">
+        <div class="flex items-center gap-1.5">
+          <span class="font-black tracking-tight text-lg sm:text-xl bg-gradient-to-r from-sky-400 via-emerald-300 to-rose-400 bg-clip-text text-transparent">
+            CHROMA 1010!
+          </span>
+        </div>
+        <div class="flex items-center gap-2 mt-0.5">
+          <button id="board-size-btn" onclick="toggleBoardSize()" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-700/90 hover:bg-slate-600 text-sky-300 border border-sky-400/25 transition">
+            10×10 Standard
+          </button>
+          <span id="combo-badge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/30">
+            Kombo ×2
+          </span>
+        </div>
+      </div>
+
+      <!-- Poäng & Rekord -->
+      <div class="flex items-center gap-3">
+        <div class="text-right">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Poäng</div>
+          <div id="score-display" class="text-lg sm:text-xl font-extrabold text-white tabular-nums leading-tight">0</div>
+        </div>
+        <div class="h-7 w-[1px] bg-white/10"></div>
+        <div class="text-right">
+          <div class="text-[10px] uppercase tracking-wider text-amber-400/90 font-semibold">Rekord</div>
+          <div id="highscore-display" class="text-lg sm:text-xl font-extrabold text-amber-300 tabular-nums leading-tight">0</div>
+        </div>
+      </div>
+
+      <!-- Ljud, Hjälp & Omstart -->
+      <div class="flex items-center gap-1.5">
+        <button id="sound-btn" onclick="toggleSound()" aria-label="Växla ljud" title="Ljud på/av" class="p-2 rounded-xl bg-slate-700/70 hover:bg-slate-700 text-slate-200 border border-white/10 transition">
+          <!-- Ljudikon uppdateras av JS -->
+        </button>
+        <button onclick="openHelpModal()" aria-label="Hur man spelar" title="Hur man spelar" class="p-2 rounded-xl bg-slate-700/70 hover:bg-slate-700 text-slate-200 border border-white/10 transition font-bold text-sm w-9 h-9 flex items-center justify-center">
+          ?
+        </button>
+        <button onclick="confirmRestart()" aria-label="Starta om" title="Nytt spel" class="p-2 rounded-xl bg-slate-700/70 hover:bg-slate-700 text-slate-200 border border-white/10 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Status- / Tipsrad (visar instruktion vid Color Bomb eller valt block) -->
+    <div id="status-banner" class="hidden rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium flex items-center justify-between gap-2 transition-all">
+      <span id="status-banner-text"></span>
+      <button id="status-banner-cancel" onclick="cancelActiveMode()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold text-xs shrink-0">
+        Avbryt
+      </button>
+    </div>
+
+    <!-- Powerup-panel: Color Bomb (ovanför spelplanen) -->
+    <div class="bg-slate-800/80 backdrop-blur-md border border-white/10 rounded-2xl p-2.5 sm:p-3 flex flex-col gap-2 shadow-md">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0 w-full">
+          <button id="color-bomb-btn" onclick="activateColorBomb()" class="relative flex items-center gap-2 px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 text-white shadow-md transition disabled:opacity-40 disabled:cursor-not-allowed shrink-0">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L14.8 8.5L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.5L12 2Z"/>
+            </svg>
+            <span>Color Bomb</span>
+            <span id="bomb-count-badge" class="ml-0.5 bg-slate-950/70 text-white text-xs font-extrabold px-1.5 py-0.2 rounded-md">1</span>
+          </button>
+
+          <div class="flex flex-col flex-1 min-w-0">
+            <div class="flex justify-between text-[11px] text-slate-300 font-medium mb-1">
+              <span>Laddning</span>
+              <span id="bomb-charge-text" class="tabular-nums text-slate-400">0 / 100%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-white/5">
+              <div id="bomb-charge-bar" class="h-full bg-gradient-to-r from-sky-400 via-fuchsia-400 to-amber-400 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Snabbval av färger när Color Bomb är aktiv -->
+      <div id="bomb-color-picker" class="hidden pt-1.5 border-t border-white/10 flex items-center justify-between gap-1.5">
+        <span class="text-[11px] text-slate-300 font-medium shrink-0">Tryck på brädet eller välj färg:</span>
+        <div id="bomb-color-buttons" class="flex items-center gap-1.5"></div>
+      </div>
+    </div>
+
+    <!-- Spelbräde -->
+    <div id="board-wrapper">
+      <div id="board-grid" role="grid" aria-label="Spelbräde"></div>
+      <canvas id="fx-canvas"></canvas>
+    </div>
+
+    <!-- Bricka med 3 tillgängliga block -->
+    <div class="grid grid-cols-3 gap-2.5 sm:gap-3" id="tray-container">
+      <div class="piece-slot" id="slot-0" data-slot="0"></div>
+      <div class="piece-slot" id="slot-1" data-slot="1"></div>
+      <div class="piece-slot" id="slot-2" data-slot="2"></div>
+    </div>
+
+    <!-- Liten diskret hjälptext under brickan -->
+    <p class="text-center text-[11px] text-slate-400">
+      Dra ett block till brädet eller tryck för att välja och placera. Matcha 3+ rutor av samma färg intill varandra!
+    </p>
+  </div>
+
+  <!-- MODAL: Hur man spelar -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-white/15 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl text-slate-100">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xl font-extrabold text-white">Hur man spelar Chroma 1010!</h2>
+        <button onclick="closeHelpModal()" class="p-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-bold w-8 h-8">✕</button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <div class="bg-slate-900/60 p-3 rounded-2xl border border-white/5">
+          <p class="font-bold text-sky-300 mb-1">1. Placera block på brädet</p>
+          <p>Dra blocken från brickan under brädet (eller tryck på ett block och sedan på brädet). Nya 3 block dyker upp när du lagt ut alla tre.</p>
+        </div>
+        <div class="bg-slate-900/60 p-3 rounded-2xl border border-white/5">
+          <p class="font-bold text-emerald-300 mb-1">2. Färgmatchning (3+ intill varandra)</p>
+          <ul class="list-disc pl-4 space-y-1">
+            <li><strong>Så rensas rutor:</strong> Så fort <strong>3 eller fler rutor av samma färg</strong> nuddar varandra sida vid sida (vågrätt, lodrätt, i L-form eller större kluster) försvinner alla rutor i den färggruppen direkt!</li>
+            <li><strong>Större grupper = mer poäng:</strong> Ju fler rutor av samma färg du kopplar ihop på ett drag, desto högre poängbonus och snabbare laddning till din Color Bomb.</li>
+          </ul>
+        </div>
+        <div class="bg-slate-900/60 p-3 rounded-2xl border border-white/5">
+          <p class="font-bold text-rose-300 mb-1">3. Color Bomb-livlina</p>
+          <p>Varje färgmatchning laddar din <strong>Color Bomb</strong>. När det börjar bli trångt kan du aktivera den och klicka på valfri färg – då sprängs <em>alla</em> rutor av den färgen på hela brädet!</p>
+        </div>
+      </div>
+      <button onclick="closeHelpModal()" class="mt-5 w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm transition shadow-lg">
+        Nu kör vi!
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: Bekräfta omstart -->
+  <div id="restart-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-white/15 rounded-3xl max-w-sm w-full p-5 shadow-2xl text-center">
+      <h3 class="text-lg font-extrabold text-white mb-1.5">Starta nytt spel?</h3>
+      <p class="text-xs sm:text-sm text-slate-300 mb-5">Din nuvarande spelomgång nollställs, men ditt personliga rekord sparas.</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="closeRestartModal()" class="py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition">
+          Avbryt
+        </button>
+        <button onclick="executeRestart()" class="py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm transition">
+          Starta om
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Game Over -->
+  <div id="gameover-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-white/15 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-rose-500/20 text-rose-400 mb-3 border border-rose-500/30">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+        </svg>
+      </div>
+      <h2 class="text-2xl font-black text-white">Inga fler drag!</h2>
+      <p id="gameover-subtitle" class="text-xs sm:text-sm text-slate-300 mt-1">Kvarvarande block får inte plats på brädet.</p>
+
+      <div id="new-record-banner" class="hidden mt-3 py-1.5 px-3 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold">
+        🏆 Nytt personligt rekord!
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 my-5">
+        <div class="bg-slate-900/80 rounded-2xl p-3 border border-white/5">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Slutpoäng</div>
+          <div id="final-score" class="text-2xl font-black text-white mt-0.5 tabular-nums">0</div>
+        </div>
+        <div class="bg-slate-900/80 rounded-2xl p-3 border border-white/5">
+          <div class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold">Rekord</div>
+          <div id="final-highscore" class="text-2xl font-black text-amber-300 mt-0.5 tabular-nums">0</div>
+        </div>
+      </div>
+
+      <button onclick="executeRestart()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-400 to-emerald-400 hover:brightness-110 text-slate-950 font-black text-base shadow-lg transition">
+        Spela igen
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. FÄRGPALETT & TILLGÄNGLIGHETSSYMBOLER (6 distinkta färger + mönster)
+       ========================================================================== */
+    const COLORS = [
+      {
+        id: 'coral',
+        name: 'Korallröd',
+        hex: '#f43f5e',
+        bg: 'linear-gradient(135deg, #fb7185 0%, #e11d48 100%)',
+        symbol: '<circle cx="12" cy="12" r="6" fill="none" stroke="white" stroke-width="2.6"/>'
+      },
+      {
+        id: 'sky',
+        name: 'Turkosblå',
+        hex: '#0ea5e9',
+        bg: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)',
+        symbol: '<polygon points="12,5 19,18 5,18" fill="none" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>'
+      },
+      {
+        id: 'emerald',
+        name: 'Smaragdgrön',
+        hex: '#10b981',
+        bg: 'linear-gradient(135deg, #34d399 0%, #059669 100%)',
+        symbol: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="none" stroke="white" stroke-width="2.5"/>'
+      },
+      {
+        id: 'sand',
+        name: 'Sandbeige',
+        hex: '#c8a97e',
+        bg: 'linear-gradient(135deg, #e2ccb0 0%, #b59163 100%)',
+        symbol: '<polygon points="12,4 19,12 12,20 5,12" fill="none" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>'
+      },
+      {
+        id: 'violet',
+        name: 'Lila',
+        hex: '#8b5cf6',
+        bg: 'linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%)',
+        symbol: '<path d="M12 5v14M5 12h14" stroke="white" stroke-width="2.6" stroke-linecap="round"/>'
+      },
+      {
+        id: 'orange',
+        name: 'Orange',
+        hex: '#f97316',
+        bg: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)',
+        symbol: '<circle cx="12" cy="12" r="3.5" fill="white"/>'
+      }
+    ];
+
+    /* ==========================================================================
+       2. BLOCKFORMER (matriser där 1 = ruta)
+       ========================================================================== */
+    const SHAPES = [
+      // Enkla & linjer
+      { name: '1x1', matrix: [[1]], weight: 10 },
+      { name: '1x2', matrix: [[1, 1]], weight: 14 },
+      { name: '2x1', matrix: [[1], [1]], weight: 14 },
+      { name: '1x3', matrix: [[1, 1, 1]], weight: 14 },
+      { name: '3x1', matrix: [[1], [1], [1]], weight: 14 },
+      { name: '1x4', matrix: [[1, 1, 1, 1]], weight: 8 },
+      { name: '4x1', matrix: [[1], [1], [1], [1]], weight: 8 },
+
+      // Kvadrater & rektanglar
+      { name: '2x2', matrix: [[1, 1], [1, 1]], weight: 16 },
+      { name: '2x3', matrix: [[1, 1, 1], [1, 1, 1]], weight: 6 },
+      { name: '3x2', matrix: [[1, 1], [1, 1], [1, 1]], weight: 6 },
+
+      // Små hörn (L-3)
+      { name: 'L3-a', matrix: [[1, 0], [1, 1]], weight: 12 },
+      { name: 'L3-b', matrix: [[0, 1], [1, 1]], weight: 12 },
+      { name: 'L3-c', matrix: [[1, 1], [1, 0]], weight: 12 },
+      { name: 'L3-d', matrix: [[1, 1], [0, 1]], weight: 12 },
+
+      // Klassiska L-former
+      { name: 'L-a', matrix: [[1, 0], [1, 0], [1, 1]], weight: 9 },
+      { name: 'L-b', matrix: [[0, 1], [0, 1], [1, 1]], weight: 9 },
+      { name: 'L-c', matrix: [[1, 1, 1], [1, 0, 0]], weight: 9 },
+      { name: 'L-d', matrix: [[1, 1, 1], [0, 0, 1]], weight: 9 },
+
+      // T-former
+      { name: 'T-up', matrix: [[0, 1, 0], [1, 1, 1]], weight: 9 },
+      { name: 'T-down', matrix: [[1, 1, 1], [0, 1, 0]], weight: 9 },
+      { name: 'T-left', matrix: [[0, 1], [1, 1], [0, 1]], weight: 8 },
+      { name: 'T-right', matrix: [[1, 0], [1, 1], [1, 0]], weight: 8 },
+
+      // Plus-form
+      { name: 'Plus', matrix: [[0, 1, 0], [1, 1, 1], [0, 1, 0]], weight: 5 }
+    ];
+
+    /* ==========================================================================
+       3. LJUDMOTOR VIA WEB AUDIO API (inga externa filer krävs)
+       ========================================================================== */
+    class SoundEngine {
+      constructor() {
+        this.enabled = localStorage.getItem('chroma1010_sound') !== 'false';
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.14, delay = 0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      playSelect() {
+        this.playTone(480, 'sine', 0.08, 0.1);
+      }
+
+      playPlace() {
+        this.playTone(260, 'triangle', 0.09, 0.16);
+        this.playTone(390, 'sine', 0.11, 0.12, 0.03);
+      }
+
+      playInvalid() {
+        this.playTone(150, 'sawtooth', 0.14, 0.08);
+      }
+
+      playClear(combo = 1) {
+        const baseNotes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        const shift = Math.min(combo - 1, 4) * 45;
+        baseNotes.forEach((n, idx) => {
+          this.playTone(n + shift, 'triangle', 0.18, 0.14, idx * 0.045);
+        });
+      }
+
+      playBomb() {
+        this.playTone(140, 'sawtooth', 0.35, 0.2);
+        this.playTone(90, 'sine', 0.42, 0.24, 0.04);
+        [660, 880, 1180].forEach((f, i) => {
+          this.playTone(f, 'sine', 0.22, 0.12, 0.08 + i * 0.05);
+        });
+      }
+
+      playGameOver() {
+        [392, 349.23, 311.13, 261.63].forEach((f, i) => {
+          this.playTone(f, 'triangle', 0.25, 0.14, i * 0.14);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /* ==========================================================================
+       4. SPELSTATE & KONFIGURATION
+       ========================================================================== */
+    let gridSize = 10; // 10 eller 12
+    let board = []; // 2D-array av null eller colorIndex (0..5)
+    let tray = [null, null, null]; // 3 block i brickan
+    let selectedSlot = null; // Index 0..2 om spelaren klickat för att välja
+    let score = 0;
+    let highscores = {
+      10: parseInt(localStorage.getItem('chroma1010_hs_10') || '0', 10),
+      12: parseInt(localStorage.getItem('chroma1010_hs_12') || '0', 10)
+    };
+    let comboStreak = 0;
+    let bombCharges = 1; // Börjar med 1 laddning
+    let bombChargeProgress = 0; // 0 till 100
+    let bombModeActive = false;
+    let isAnimating = false;
+
+    // Drag & Drop state
+    let dragState = {
+      active: false,
+      slotIndex: null,
+      pointerId: null,
+      hoverAnchor: null // { r, c } på brädet
+    };
+
+    // Partiklar för Canvas-effekter
+    let particles = [];
+    let rafId = null;
+
+    /* ==========================================================================
+       5. INITIERING & BRÄDESBYGGE
+       ========================================================================== */
+    function initGame() {
+      board = Array.from({ length: gridSize }, () => Array(gridSize).fill(null));
+      score = 0;
+      comboStreak = 0;
+      bombCharges = 1;
+      bombChargeProgress = 0;
+      bombModeActive = false;
+      selectedSlot = null;
+      isAnimating = false;
+
+      buildBoardDOM();
+      generateNewTray();
+      updateUI();
+      setupCanvas();
+      startParticleLoop();
+    }
+
+    function buildBoardDOM() {
+      const gridEl = document.getElementById('board-grid');
+      gridEl.innerHTML = '';
+      gridEl.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+      gridEl.style.gridTemplateRows = `repeat(${gridSize}, 1fr)`;
+
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'grid-cell';
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+
+          // Klick- eller hoverhantering på brädet
+          cell.addEventListener('pointerenter', () => {
+            if (selectedSlot !== null && !dragState.active && !bombModeActive) {
+              previewPlacement(selectedSlot, r, c);
+            }
+          });
+
+          cell.addEventListener('click', () => handleBoardCellClick(r, c));
+
+          gridEl.appendChild(cell);
+        }
+      }
+
+      gridEl.addEventListener('pointerleave', () => {
+        if (!dragState.active) clearPreview();
+      });
+    }
+
+    function renderBoard() {
+      const cells = document.getElementById('board-grid').children;
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          const idx = r * gridSize + c;
+          const cell = cells[idx];
+          const colorIdx = board[r][c];
+
+          // Rensa klasser men behåll animationsklasser om pågående
+          cell.className = 'grid-cell';
+          cell.style.background = '';
+          cell.innerHTML = '';
+
+          if (colorIdx !== null) {
+            const color = COLORS[colorIdx];
+            cell.classList.add('tile-filled');
+            cell.style.background = color.bg;
+            cell.innerHTML = `<svg class="tile-symbol" viewBox="0 0 24 24">${color.symbol}</svg>`;
+          }
+        }
+      }
+    }
+
+    /* ==========================================================================
+       6. GENERERA FLERFÄRGADE BLOCK
+       ========================================================================== */
+    function pickWeightedShape() {
+      const totalWeight = SHAPES.reduce((acc, s) => acc + s.weight, 0);
+      let rand = Math.random() * totalWeight;
+      for (const shape of SHAPES) {
+        if (rand < shape.weight) return shape;
+        rand -= shape.weight;
+      }
+      return SHAPES[0];
+    }
+
+    function createColoredPiece() {
+      const shape = pickWeightedShape();
+      const rows = shape.matrix.length;
+      const cols = shape.matrix[0].length;
+      let coloredMatrix;
+      let attempts = 0;
+
+      // Slumpa färger tills blocket garanterat INTE innehåller 3+ sammanhängande rutor av samma färg
+      do {
+        coloredMatrix = shape.matrix.map(row =>
+          row.map(val => (val === 1 ? Math.floor(Math.random() * COLORS.length) : null))
+        );
+        attempts++;
+      } while (hasInternalMatch3(coloredMatrix, rows, cols) && attempts < 50);
+
+      return {
+        name: shape.name,
+        matrix: coloredMatrix,
+        rows,
+        cols
+      };
+    }
+
+    function hasInternalMatch3(matrix, rows, cols) {
+      const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+      const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const colorIdx = matrix[r][c];
+          if (colorIdx === null || visited[r][c]) continue;
+
+          let count = 0;
+          const queue = [[r, c]];
+          visited[r][c] = true;
+
+          while (queue.length > 0) {
+            const [cr, cc] = queue.shift();
+            count++;
+            if (count >= 3) return true;
+
+            for (const [dr, dc] of dirs) {
+              const nr = cr + dr;
+              const nc = cc + dc;
+              if (
+                nr >= 0 && nr < rows &&
+                nc >= 0 && nc < cols &&
+                !visited[nr][nc] &&
+                matrix[nr][nc] === colorIdx
+              ) {
+                visited[nr][nc] = true;
+                queue.push([nr, nc]);
+              }
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    function generateNewTray() {
+      tray = [createColoredPiece(), createColoredPiece(), createColoredPiece()];
+      selectedSlot = null;
+      renderTray();
+    }
+
+    function renderTray() {
+      for (let i = 0; i < 3; i++) {
+        const slotEl = document.getElementById(`slot-${i}`);
+        slotEl.innerHTML = '';
+        slotEl.className = 'piece-slot';
+
+        const piece = tray[i];
+        if (!piece) {
+          slotEl.style.cursor = 'default';
+          continue;
+        }
+
+        if (selectedSlot === i) {
+          slotEl.classList.add('selected-piece');
+        }
+
+        if (!canPieceFitAnywhere(piece)) {
+          slotEl.classList.add('unplaceable-piece');
+        }
+
+        // Bygg miniatyr-rutnät för blocket
+        const pieceGrid = document.createElement('div');
+        pieceGrid.style.display = 'grid';
+        pieceGrid.style.gridTemplateColumns = `repeat(${piece.cols}, 1fr)`;
+        pieceGrid.style.gridTemplateRows = `repeat(${piece.rows}, 1fr)`;
+        pieceGrid.style.gap = '2.5px';
+        pieceGrid.style.pointerEvents = 'none';
+
+        // Anpassa storlek efter antal rader/kolumner så det ryms snyggt i rutan
+        const maxDim = Math.max(piece.rows, piece.cols, 3);
+        const cellPx = Math.floor(72 / maxDim);
+        pieceGrid.style.width = `${piece.cols * cellPx + (piece.cols - 1) * 2.5}px`;
+        pieceGrid.style.height = `${piece.rows * cellPx + (piece.rows - 1) * 2.5}px`;
+
+        for (let r = 0; r < piece.rows; r++) {
+          for (let c = 0; c < piece.cols; c++) {
+            const colorIdx = piece.matrix[r][c];
+            const miniCell = document.createElement('div');
+            miniCell.style.borderRadius = '4px';
+            if (colorIdx !== null) {
+              const color = COLORS[colorIdx];
+              miniCell.className = 'tile-filled flex items-center justify-center';
+              miniCell.style.background = color.bg;
+              miniCell.innerHTML = `<svg class="tile-symbol" viewBox="0 0 24 24">${color.symbol}</svg>`;
+            }
+            pieceGrid.appendChild(miniCell);
+          }
+        }
+
+        slotEl.appendChild(pieceGrid);
+      }
+    }
+
+    /* ==========================================================================
+       7. DRAG-AND-DROP (TOUCH & MUS) + KLICKPLACERING
+       ========================================================================== */
+    function setupTrayInteractions() {
+      for (let i = 0; i < 3; i++) {
+        const slotEl = document.getElementById(`slot-${i}`);
+
+        slotEl.addEventListener('pointerdown', (e) => {
+          if (isAnimating || bombModeActive || !tray[i]) return;
+          e.preventDefault();
+
+          const startX = e.clientX;
+          const startY = e.clientY;
+          let moved = false;
+
+          slotEl.setPointerCapture(e.pointerId);
+
+          const onPointerMove = (moveEvt) => {
+            const dx = moveEvt.clientX - startX;
+            const dy = moveEvt.clientY - startY;
+
+            // Starta drag när fingret/musen rört sig minst 8px
+            if (!moved && Math.hypot(dx, dy) > 8) {
+              moved = true;
+              startDrag(i, moveEvt);
+            }
+
+            if (moved && dragState.active) {
+              updateDrag(moveEvt);
+            }
+          };
+
+          const onPointerUp = (upEvt) => {
+            slotEl.removeEventListener('pointermove', onPointerMove);
+            slotEl.removeEventListener('pointerup', onPointerUp);
+            slotEl.removeEventListener('pointercancel', onPointerUp);
+
+            if (moved && dragState.active) {
+              endDrag();
+            } else {
+              // Det var ett vanligt klick/tryck -> växla valt block
+              toggleSelectSlot(i);
+            }
+          };
+
+          slotEl.addEventListener('pointermove', onPointerMove);
+          slotEl.addEventListener('pointerup', onPointerUp);
+          slotEl.addEventListener('pointercancel', onPointerUp);
+        });
+      }
+    }
+
+    function toggleSelectSlot(slotIndex) {
+      if (!tray[slotIndex]) return;
+      clearPreview();
+      if (selectedSlot === slotIndex) {
+        selectedSlot = null;
+        hideStatusBanner();
+      } else {
+        selectedSlot = slotIndex;
+        sound.playSelect();
+        showStatusBanner('Tryck på en ruta på brädet för att placera det valda blocket.', 'bg-sky-500/20 border border-sky-400/30 text-sky-200');
+      }
+      renderTray();
+    }
+
+    function startDrag(slotIndex, e) {
+      dragState.active = true;
+      dragState.slotIndex = slotIndex;
+      dragState.hoverAnchor = null;
+      selectedSlot = slotIndex;
+      sound.playSelect();
+
+      document.getElementById(`slot-${slotIndex}`).classList.add('dragging-source');
+
+      // Bygg drag-proxy i samma skala som brädets rutor
+      const piece = tray[slotIndex];
+      const boardEl = document.getElementById('board-grid');
+      const boardRect = boardEl.getBoundingClientRect();
+      const cellSize = (boardRect.width - 12 - (gridSize - 1) * 3) / gridSize;
+
+      const proxy = document.getElementById('drag-proxy');
+      proxy.innerHTML = '';
+      proxy.style.display = 'grid';
+      proxy.style.gridTemplateColumns = `repeat(${piece.cols}, ${cellSize}px)`;
+      proxy.style.gridTemplateRows = `repeat(${piece.rows}, ${cellSize}px)`;
+      proxy.style.gap = '3px';
+
+      for (let r = 0; r < piece.rows; r++) {
+        for (let c = 0; c < piece.cols; c++) {
+          const colorIdx = piece.matrix[r][c];
+          const div = document.createElement('div');
+          div.style.borderRadius = '5px';
+          if (colorIdx !== null) {
+            const color = COLORS[colorIdx];
+            div.className = 'tile-filled flex items-center justify-center';
+            div.style.background = color.bg;
+            div.innerHTML = `<svg class="tile-symbol" viewBox="0 0 24 24">${color.symbol}</svg>`;
+          }
+          proxy.appendChild(div);
+        }
+      }
+
+      updateDrag(e);
+    }
+
+    function updateDrag(e) {
+      const proxy = document.getElementById('drag-proxy');
+      // Lyft blocket något ovanför fingret på touch så att spelaren ser var det landar
+      const touchOffsetY = e.pointerType === 'touch' ? -58 : -16;
+      const proxyX = e.clientX;
+      const proxyY = e.clientY + touchOffsetY;
+
+      proxy.style.left = `${proxyX}px`;
+      proxy.style.top = `${proxyY}px`;
+
+      const piece = tray[dragState.slotIndex];
+      if (!piece) return;
+
+      const boardEl = document.getElementById('board-grid');
+      const rect = boardEl.getBoundingClientRect();
+      const cellStep = (rect.width - 12) / gridSize;
+
+      // Räkna ut övre vänstra hörnet för blocket baserat på proxy-centrum
+      const topLeftX = proxyX - (piece.cols * cellStep) / 2;
+      const topLeftY = proxyY - (piece.rows * cellStep) / 2;
+
+      const col = Math.round((topLeftX - (rect.left + 6)) / cellStep);
+      const row = Math.round((topLeftY - (rect.top + 6)) / cellStep);
+
+      // Kolla om ankaret är nära brädet
+      if (row >= -1 && row <= gridSize && col >= -1 && col <= gridSize) {
+        dragState.hoverAnchor = { r: row, c: col };
+        previewPlacement(dragState.slotIndex, row, col);
+      } else {
+        dragState.hoverAnchor = null;
+        clearPreview();
+      }
+    }
+
+    function endDrag() {
+      const proxy = document.getElementById('drag-proxy');
+      proxy.style.display = 'none';
+      proxy.innerHTML = '';
+
+      const slotIndex = dragState.slotIndex;
+      const anchor = dragState.hoverAnchor;
+
+      dragState.active = false;
+      dragState.slotIndex = null;
+      dragState.hoverAnchor = null;
+
+      clearPreview();
+
+      if (anchor && canPlacePiece(tray[slotIndex], anchor.r, anchor.c)) {
+        placePiece(slotIndex, anchor.r, anchor.c);
+      } else {
+        if (anchor) sound.playInvalid();
+        selectedSlot = null;
+        hideStatusBanner();
+        renderTray();
+      }
+    }
+
+    function handleBoardCellClick(r, c) {
+      if (isAnimating) return;
+
+      // Om Color Bomb-läget är aktivt: spräng den klickade färgen!
+      if (bombModeActive) {
+        const clickedColor = board[r][c];
+        if (clickedColor !== null) {
+          triggerColorBombOnColor(clickedColor);
+        } else {
+          sound.playInvalid();
+        }
+        return;
+      }
+
+      // Om spelaren har valt ett block via klick: placera där (centrera blocket kring klicket)
+      if (selectedSlot !== null && tray[selectedSlot]) {
+        const piece = tray[selectedSlot];
+        const anchorR = r - Math.floor(piece.rows / 2);
+        const anchorC = c - Math.floor(piece.cols / 2);
+
+        if (canPlacePiece(piece, anchorR, anchorC)) {
+          placePiece(selectedSlot, anchorR, anchorC);
+        } else if (canPlacePiece(piece, r, c)) {
+          placePiece(selectedSlot, r, c);
+        } else {
+          sound.playInvalid();
+          showFloatingCallout(r, c, 'Får ej plats!', '#f87171');
+        }
+      }
+    }
+
+    /* ==========================================================================
+       8. VALIDERING & GHOST PREVIEW
+       ========================================================================== */
+    function canPlacePiece(piece, startR, startC) {
+      if (!piece) return false;
+      for (let r = 0; r < piece.rows; r++) {
+        for (let c = 0; c < piece.cols; c++) {
+          if (piece.matrix[r][c] !== null) {
+            const br = startR + r;
+            const bc = startC + c;
+            if (br < 0 || br >= gridSize || bc < 0 || bc >= gridSize) return false;
+            if (board[br][bc] !== null) return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    function canPieceFitAnywhere(piece) {
+      if (!piece) return false;
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          if (canPlacePiece(piece, r, c)) return true;
+        }
+      }
+      return false;
+    }
+
+    function clearPreview() {
+      const cells = document.getElementById('board-grid').children;
+      if (!board || board.length === 0) return;
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        cell.classList.remove('ghost-valid', 'ghost-invalid', 'will-clear-highlight');
+        const r = Math.floor(i / gridSize);
+        const c = i % gridSize;
+        if (board[r] && board[r][c] === null) {
+          cell.style.background = '';
+          cell.innerHTML = '';
+        }
+      }
+    }
+
+    function previewPlacement(slotIndex, anchorR, anchorC) {
+      clearPreview();
+      const piece = tray[slotIndex];
+      if (!piece) return;
+
+      // Vid klick-hover centrerar vi precis som vid klickplacering
+      let startR = anchorR;
+      let startC = anchorC;
+      if (!dragState.active) {
+        startR = anchorR - Math.floor(piece.rows / 2);
+        startC = anchorC - Math.floor(piece.cols / 2);
+        if (!canPlacePiece(piece, startR, startC) && canPlacePiece(piece, anchorR, anchorC)) {
+          startR = anchorR;
+          startC = anchorC;
+        }
+      }
+
+      const valid = canPlacePiece(piece, startR, startC);
+      const cells = document.getElementById('board-grid').children;
+
+      for (let r = 0; r < piece.rows; r++) {
+        for (let c = 0; c < piece.cols; c++) {
+          const colorIdx = piece.matrix[r][c];
+          if (colorIdx === null) continue;
+          const br = startR + r;
+          const bc = startC + c;
+          if (br >= 0 && br < gridSize && bc >= 0 && bc < gridSize) {
+            const cell = cells[br * gridSize + bc];
+            if (valid) {
+              const color = COLORS[colorIdx];
+              cell.classList.add('ghost-valid');
+              cell.style.background = color.bg;
+              cell.innerHTML = `<svg class="tile-symbol" viewBox="0 0 24 24">${color.symbol}</svg>`;
+            } else {
+              cell.classList.add('ghost-invalid');
+            }
+          }
+        }
+      }
+
+      // Om giltig placering: förhandsvisa även vilka rader/kolumner/färgmatchningar som kommer rensas!
+      if (valid) {
+        const simBoard = board.map(row => [...row]);
+        for (let r = 0; r < piece.rows; r++) {
+          for (let c = 0; c < piece.cols; c++) {
+            if (piece.matrix[r][c] !== null) {
+              simBoard[startR + r][startC + c] = piece.matrix[r][c];
+            }
+          }
+        }
+        const { toClearSet } = findMatchesAndLines(simBoard);
+        toClearSet.forEach(key => {
+          const [rr, cc] = key.split(',').map(Number);
+          cells[rr * gridSize + cc].classList.add('will-clear-highlight');
+        });
+      }
+    }
+
+    /* ==========================================================================
+       9. PLACERA BLOCK & RENSNINGSMEKANIK (RADER, KOLUMNER & 3+ FÄRGMATCH)
+       ========================================================================== */
+    async function placePiece(slotIndex, startR, startC) {
+      const piece = tray[slotIndex];
+      if (!piece || !canPlacePiece(piece, startR, startC)) return;
+
+      isAnimating = true;
+      clearPreview();
+      hideStatusBanner();
+
+      let placedTilesCount = 0;
+      const placedCoords = [];
+
+      for (let r = 0; r < piece.rows; r++) {
+        for (let c = 0; c < piece.cols; c++) {
+          const colorIdx = piece.matrix[r][c];
+          if (colorIdx !== null) {
+            board[startR + r][startC + c] = colorIdx;
+            placedCoords.push([startR + r, startC + c]);
+            placedTilesCount++;
+          }
+        }
+      }
+
+      // Ta bort använt block ur brickan
+      tray[slotIndex] = null;
+      selectedSlot = null;
+
+      // Grundpoäng för utlagda rutor (1 poäng per ruta)
+      addScore(placedTilesCount * 1);
+      sound.playPlace();
+
+      renderBoard();
+      const cells = document.getElementById('board-grid').children;
+      placedCoords.forEach(([r, c]) => {
+        cells[r * gridSize + c].classList.add('tile-placed-anim');
+      });
+
+      // Leta efter 3 eller fler sammanhängande rutor av samma färg
+      const { clusterCount, largestClusterSize, toClearSet } = findMatchesAndLines(board);
+
+      if (toClearSet.size > 0) {
+        comboStreak++;
+        await animateAndClearCells(toClearSet, clusterCount, largestClusterSize);
+      } else {
+        comboStreak = 0;
+      }
+
+      // Fyll på brickan om alla 3 block är utlagda
+      if (tray.every(item => item === null)) {
+        generateNewTray();
+      } else {
+        renderTray();
+      }
+
+      updateUI();
+      isAnimating = false;
+
+      // Kontrollera Game Over
+      checkGameOver();
+    }
+
+    function findMatchesAndLines(targetBoard) {
+      const visited = Array.from({ length: gridSize }, () => Array(gridSize).fill(false));
+      const toClearSet = new Set();
+      let clusterCount = 0;
+      let largestClusterSize = 0;
+
+      const directions = [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1]
+      ];
+
+      // Flood-fill (BFS) för att hitta alla sammanhängande kluster (3+ av samma färg ortogonalt)
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          const colorIdx = targetBoard[r][c];
+          if (colorIdx === null || visited[r][c]) continue;
+
+          const cluster = [];
+          const queue = [[r, c]];
+          visited[r][c] = true;
+
+          while (queue.length > 0) {
+            const [cr, cc] = queue.shift();
+            cluster.push([cr, cc]);
+
+            for (const [dr, dc] of directions) {
+              const nr = cr + dr;
+              const nc = cc + dc;
+              if (
+                nr >= 0 &&
+                nr < gridSize &&
+                nc >= 0 &&
+                nc < gridSize &&
+                !visited[nr][nc] &&
+                targetBoard[nr][nc] === colorIdx
+              ) {
+                visited[nr][nc] = true;
+                queue.push([nr, nc]);
+              }
+            }
+          }
+
+          if (cluster.length >= 3) {
+            clusterCount++;
+            if (cluster.length > largestClusterSize) {
+              largestClusterSize = cluster.length;
+            }
+            cluster.forEach(([rr, cc]) => {
+              toClearSet.add(`${rr},${cc}`);
+            });
+          }
+        }
+      }
+
+      return { clusterCount, largestClusterSize, toClearSet };
+    }
+
+    async function animateAndClearCells(toClearSet, clusterCount, largestClusterSize) {
+      sound.playClear(comboStreak);
+      const cells = document.getElementById('board-grid').children;
+
+      let sumR = 0;
+      let sumC = 0;
+
+      toClearSet.forEach(key => {
+        const [r, c] = key.split(',').map(Number);
+        sumR += r;
+        sumC += c;
+        const colorIdx = board[r][c];
+        if (colorIdx !== null) {
+          spawnCellParticles(r, c, COLORS[colorIdx].hex, 9);
+        }
+        cells[r * gridSize + c].classList.add('tile-clearing');
+      });
+
+      // Beräkna poäng utifrån antal matchade rutor, klusterstorlek & kombo
+      const basePoints = toClearSet.size * 5;
+      const bigClusterBonus = largestClusterSize >= 4 ? (largestClusterSize - 3) * 10 : 0;
+      const multiClusterBonus = clusterCount > 1 ? (clusterCount - 1) * 15 : 0;
+      const multiplier = Math.max(1, comboStreak);
+      const earned = (basePoints + bigClusterBonus + multiClusterBonus) * multiplier;
+
+      addScore(earned);
+      chargeColorBomb(toClearSet.size * 3.5 + (clusterCount > 1 ? (clusterCount - 1) * 5 : 0));
+
+      // Flytande poängtext mitt i rensningen
+      const centerR = Math.round(sumR / toClearSet.size);
+      const centerC = Math.round(sumC / toClearSet.size);
+      let label = `+${earned}`;
+      if (comboStreak > 1) label += ` (Kombo ×${comboStreak}!)`;
+      else if (clusterCount > 1) label += ` Dubbelmatch!`;
+      else if (largestClusterSize >= 5) label += ` Superkluster!`;
+
+      showFloatingCallout(centerR, centerC, label, '#fde047');
+
+      await new Promise(resolve => setTimeout(resolve, 340));
+
+      toClearSet.forEach(key => {
+        const [r, c] = key.split(',').map(Number);
+        board[r][c] = null;
+      });
+
+      renderBoard();
+    }
+
+    /* ==========================================================================
+       10. COLOR BOMB POWERUP (MAX 1 ÅT GÅNGEN, LADDAS GENOM FÄRGMATCHNING)
+       ========================================================================== */
+    function chargeColorBomb(amount) {
+      if (bombCharges >= 1) {
+        bombChargeProgress = 100;
+        return;
+      }
+      bombChargeProgress = Math.min(100, bombChargeProgress + amount);
+      if (bombChargeProgress >= 100) {
+        bombCharges = 1;
+        bombChargeProgress = 100;
+      }
+    }
+
+    function activateColorBomb() {
+      if (isAnimating || bombCharges <= 0) return;
+
+      // Kontrollera om det finns några brickor på brädet överhuvudtaget
+      const colorsOnBoard = new Set();
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          if (board[r][c] !== null) colorsOnBoard.add(board[r][c]);
+        }
+      }
+
+      if (colorsOnBoard.size === 0) {
+        sound.playInvalid();
+        showStatusBanner('Brädet är redan helt tomt!', 'bg-slate-700 text-slate-200');
+        setTimeout(hideStatusBanner, 1800);
+        return;
+      }
+
+      if (bombModeActive) {
+        cancelActiveMode();
+        return;
+      }
+
+      bombModeActive = true;
+      selectedSlot = null;
+      clearPreview();
+      renderTray();
+
+      document.getElementById('board-grid').classList.add('bomb-target-mode');
+      showStatusBanner('COLOR BOMB AKTIV: Tryck på valfri färg på brädet (eller nedan) för att spränga alla av den färgen!', 'bg-rose-500/25 border border-rose-400/40 text-rose-100');
+
+      // Visa färgknappar för de färger som finns på brädet
+      const pickerWrap = document.getElementById('bomb-color-picker');
+      const btnContainer = document.getElementById('bomb-color-buttons');
+      btnContainer.innerHTML = '';
+
+      colorsOnBoard.forEach(colorIdx => {
+        const color = COLORS[colorIdx];
+        const btn = document.createElement('button');
+        btn.title = `Spräng alla ${color.name}`;
+        btn.className = 'w-7 h-7 rounded-lg border border-white/40 shadow flex items-center justify-center transition transform hover:scale-110';
+        btn.style.background = color.bg;
+        btn.innerHTML = `<svg class="w-4 h-4 opacity-75" viewBox="0 0 24 24">${color.symbol}</svg>`;
+        btn.onclick = () => triggerColorBombOnColor(colorIdx);
+        btnContainer.appendChild(btn);
+      });
+
+      pickerWrap.classList.remove('hidden');
+    }
+
+    async function triggerColorBombOnColor(targetColorIdx) {
+      if (!bombModeActive || isAnimating) return;
+
+      isAnimating = true;
+      bombModeActive = false;
+      bombCharges = 0;
+      bombChargeProgress = 0;
+
+      document.getElementById('board-grid').classList.remove('bomb-target-mode');
+      document.getElementById('bomb-color-picker').classList.add('hidden');
+      hideStatusBanner();
+
+      sound.playBomb();
+
+      const cells = document.getElementById('board-grid').children;
+      const explodedCoords = [];
+
+      for (let r = 0; r < gridSize; r++) {
+        for (let c = 0; c < gridSize; c++) {
+          if (board[r][c] === targetColorIdx) {
+            explodedCoords.push([r, c]);
+            spawnCellParticles(r, c, COLORS[targetColorIdx].hex, 14);
+            cells[r * gridSize + c].classList.add('tile-clearing');
+          }
+        }
+      }
+
+      const bonus = explodedCoords.length * 5;
+      addScore(bonus);
+      showFloatingCallout(Math.floor(gridSize / 2), Math.floor(gridSize / 2), `BOOM! +${bonus}`, '#fb7185');
+
+      await new Promise(resolve => setTimeout(resolve, 360));
+
+      explodedCoords.forEach(([r, c]) => {
+        board[r][c] = null;
+      });
+
+      renderBoard();
+      renderTray();
+      updateUI();
+      isAnimating = false;
+    }
+
+    function cancelActiveMode() {
+      bombModeActive = false;
+      selectedSlot = null;
+      clearPreview();
+      document.getElementById('board-grid').classList.remove('bomb-target-mode');
+      document.getElementById('bomb-color-picker').classList.add('hidden');
+      hideStatusBanner();
+      renderTray();
+    }
+
+    /* ==========================================================================
+       11. GAME OVER & HIGHSCORE
+       ========================================================================== */
+    function checkGameOver() {
+      const remainingPieces = tray.filter(p => p !== null);
+      if (remainingPieces.length === 0) return;
+
+      const anyFits = remainingPieces.some(piece => canPieceFitAnywhere(piece));
+      if (!anyFits) {
+        sound.playGameOver();
+        const isNewRecord = score > 0 && score >= highscores[gridSize];
+
+        document.getElementById('final-score').textContent = score.toLocaleString('sv-SE');
+        document.getElementById('final-highscore').textContent = highscores[gridSize].toLocaleString('sv-SE');
+
+        const recordBanner = document.getElementById('new-record-banner');
+        if (isNewRecord) {
+          recordBanner.classList.remove('hidden');
+        } else {
+          recordBanner.classList.add('hidden');
+        }
+
+        const sub = document.getElementById('gameover-subtitle');
+        if (bombCharges > 0) {
+          sub.textContent = 'Tips: Du hade en Color Bomb kvar som kunde ha räddat dig!';
+        } else {
+          sub.textContent = 'Kvarvarande block får inte plats på brädet.';
+        }
+
+        document.getElementById('gameover-modal').classList.remove('hidden');
+      }
+    }
+
+    function addScore(points) {
+      score += points;
+      if (score > highscores[gridSize]) {
+        highscores[gridSize] = score;
+        localStorage.setItem(`chroma1010_hs_${gridSize}`, String(score));
+      }
+    }
+
+    /* ==========================================================================
+       12. UI-UPPDATERINGAR, MODALER & VÄXLAR
+       ========================================================================== */
+    function updateUI() {
+      document.getElementById('score-display').textContent = score.toLocaleString('sv-SE');
+      document.getElementById('highscore-display').textContent = highscores[gridSize].toLocaleString('sv-SE');
+
+      const sizeBtn = document.getElementById('board-size-btn');
+      sizeBtn.textContent = gridSize === 10 ? '10×10 Standard' : '12×12 Stort bräde';
+
+      const comboBadge = document.getElementById('combo-badge');
+      if (comboStreak > 1) {
+        comboBadge.textContent = `Kombo ×${comboStreak}`;
+        comboBadge.classList.remove('hidden');
+      } else {
+        comboBadge.classList.add('hidden');
+      }
+
+      // Color Bomb UI
+      const bombBtn = document.getElementById('color-bomb-btn');
+      const bombBadge = document.getElementById('bomb-count-badge');
+      const bombBar = document.getElementById('bomb-charge-bar');
+      const bombText = document.getElementById('bomb-charge-text');
+
+      bombBadge.textContent = bombCharges;
+      bombBtn.disabled = bombCharges <= 0;
+
+      if (bombCharges > 0) {
+        bombBtn.classList.add('bomb-ready-glow');
+      } else {
+        bombBtn.classList.remove('bomb-ready-glow');
+      }
+
+      bombBar.style.width = `${bombChargeProgress}%`;
+      bombText.textContent = bombCharges >= 1 ? 'REDO (1/1)' : `${Math.min(100, Math.round(bombChargeProgress))}%`;
+
+      updateSoundIcon();
+    }
+
+    function updateSoundIcon() {
+      const btn = document.getElementById('sound-btn');
+      if (sound.enabled) {
+        btn.innerHTML = `<svg class="w-4 h-4 text-sky-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>`;
+      } else {
+        btn.innerHTML = `<svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/><path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>`;
+      }
+    }
+
+    function toggleSound() {
+      sound.enabled = !sound.enabled;
+      localStorage.setItem('chroma1010_sound', String(sound.enabled));
+      if (sound.enabled) sound.playSelect();
+      updateSoundIcon();
+    }
+
+    function toggleBoardSize() {
+      gridSize = gridSize === 10 ? 12 : 10;
+      initGame();
+      cancelActiveMode();
+      showStatusBanner(`Bytte till ${gridSize}×${gridSize}-bräde!`, 'bg-sky-500/20 border border-sky-400/30 text-sky-200');
+      setTimeout(hideStatusBanner, 1800);
+    }
+
+    function showStatusBanner(text, classes) {
+      const banner = document.getElementById('status-banner');
+      banner.className = `rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium flex items-center justify-between gap-2 transition-all ${classes}`;
+      document.getElementById('status-banner-text').textContent = text;
+    }
+
+    function hideStatusBanner() {
+      document.getElementById('status-banner').classList.add('hidden');
+    }
+
+    function openHelpModal() {
+      document.getElementById('help-modal').classList.remove('hidden');
+    }
+
+    function closeHelpModal() {
+      document.getElementById('help-modal').classList.add('hidden');
+    }
+
+    function confirmRestart() {
+      if (score === 0) {
+        executeRestart();
+      } else {
+        document.getElementById('restart-modal').classList.remove('hidden');
+      }
+    }
+
+    function closeRestartModal() {
+      document.getElementById('restart-modal').classList.add('hidden');
+    }
+
+    function executeRestart() {
+      closeRestartModal();
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('bomb-color-picker').classList.add('hidden');
+      document.getElementById('board-grid').classList.remove('bomb-target-mode');
+      hideStatusBanner();
+      initGame();
+    }
+
+    /* ==========================================================================
+       13. PARTIKELEFFEKTER & FLYTANDE POÄNGTEXT
+       ========================================================================== */
+    function setupCanvas() {
+      const canvas = document.getElementById('fx-canvas');
+      const wrapper = document.getElementById('board-wrapper');
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function spawnCellParticles(r, c, colorHex, count = 8) {
+      const wrapper = document.getElementById('board-wrapper');
+      const rect = wrapper.getBoundingClientRect();
+      const cellSize = (rect.width - 12) / gridSize;
+      const cx = 6 + (c + 0.5) * cellSize;
+      const cy = 6 + (r + 0.5) * cellSize;
+
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+        const speed = 1.6 + Math.random() * 3.4;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 3 + Math.random() * 3.5,
+          color: colorHex,
+          alpha: 1,
+          decay: 0.025 + Math.random() * 0.02
+        });
+      }
+    }
+
+    function startParticleLoop() {
+      if (rafId) cancelAnimationFrame(rafId);
+      const canvas = document.getElementById('fx-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function tick() {
+        const wrapper = document.getElementById('board-wrapper');
+        const rect = wrapper.getBoundingClientRect();
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.08; // lätt gravitation
+          p.alpha -= p.decay;
+
+          if (p.alpha <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.roundRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size, 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        rafId = requestAnimationFrame(tick);
+      }
+      tick();
+    }
+
+    function showFloatingCallout(r, c, text, colorHex = '#fde047') {
+      const wrapper = document.getElementById('board-wrapper');
+      const rect = wrapper.getBoundingClientRect();
+      const cellSize = (rect.width - 12) / gridSize;
+
+      const el = document.createElement('div');
+      el.className = 'floating-callout text-sm sm:text-base';
+      el.textContent = text;
+      el.style.color = colorHex;
+      el.style.left = `${Math.min(Math.max(60, 6 + (c + 0.5) * cellSize), rect.width - 60)}px`;
+      el.style.top = `${Math.max(20, 6 + (r + 0.5) * cellSize)}px`;
+
+      wrapper.appendChild(el);
+      setTimeout(() => el.remove(), 960);
+    }
+
+    /* ==========================================================================
+       14. STARTA SPELET VID SIDLADDNING
+       ========================================================================== */
+    window.addEventListener('resize', setupCanvas);
+    window.onload = function () {
+      setupTrayInteractions();
+      initGame();
+    };
+  </script>
+</body>
+</html>

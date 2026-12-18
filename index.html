@@ -453,9 +453,18 @@
         </div>
       </div>
 
-      <button onclick="executeRestart()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-400 to-emerald-400 hover:brightness-110 text-slate-950 font-black text-base shadow-lg transition">
-        Spela igen
-      </button>
+      <div class="flex flex-col gap-2.5">
+        <button id="gameover-bomb-btn" onclick="useBombFromGameOver()" class="hidden w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 hover:brightness-110 text-white font-black text-base shadow-lg transition flex items-center justify-center gap-2">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L14.8 8.5L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.5L12 2Z"/>
+          </svg>
+          Använd Color Bomb &amp; fortsätt
+        </button>
+
+        <button onclick="executeRestart()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-400 to-emerald-400 hover:brightness-110 text-slate-950 font-black text-base shadow-lg transition">
+          Spela igen
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1468,14 +1477,23 @@
         }
 
         const sub = document.getElementById('gameover-subtitle');
+        const bombRescueBtn = document.getElementById('gameover-bomb-btn');
+
         if (bombCharges > 0) {
-          sub.textContent = 'Tips: Du hade en Color Bomb kvar som kunde ha räddat dig!';
+          sub.textContent = 'Inga block får plats – men du har en Color Bomb kvar som kan rädda dig!';
+          bombRescueBtn.classList.remove('hidden');
         } else {
           sub.textContent = 'Kvarvarande block får inte plats på brädet.';
+          bombRescueBtn.classList.add('hidden');
         }
 
         document.getElementById('gameover-modal').classList.remove('hidden');
       }
+    }
+
+    function useBombFromGameOver() {
+      document.getElementById('gameover-modal').classList.add('hidden');
+      activateColorBomb();
     }
 
     function addScore(points) {
